@@ -259,7 +259,7 @@ function renderCaptainText(text) {
 async function getReport() {
   const btn = $("report_btn");
   btn.disabled = true;
-  btn.textContent = "The Captain is reviewing your season...";
+  btn.textContent = "The Captain is reviewing your season (this can take up to a minute)...";
   try {
     const { report } = await api("/api/captain/report", { user: state.user, league: state.league });
     $("report").replaceChildren(...renderCaptainText(report));

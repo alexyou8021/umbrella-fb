@@ -14,11 +14,11 @@ services:
         value: "22"
       - key: TRUST_PROXY # so per-visitor AI limits see real IPs behind Render's proxy
         value: "1"
-      - key: CAPTAIN_MODEL
-        value: claude-opus-5-5
-      - key: CAPTAIN_EFFORT
-        value: medium
+      - key: GEMINI_MODELS # tried in order; the next is used if one is busy or out of quota
+        value: gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.8-flash
+      - key: CAPTAIN_THINKING
+        value: LOW
       - key: AI_REQUESTS_PER_HOUR
         value: "20"
-      - key: ANTHROPIC_API_KEY # secret: Render asks for it when the Blueprint is first created
+      - key: GEMINI_API_KEY # secret: Render asks for it when the Blueprint is first created
         sync: false
