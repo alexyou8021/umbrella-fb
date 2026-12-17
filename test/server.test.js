@@ -1,4 +1,4 @@
-// End-to-end test of the API routes with a fake Sleeper and a fake Claude.
+// End-to-end test of the API routes with a fake Sleeper and a fake Gemini.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -22,20 +22,25 @@ Object.assign(sleeper, {
   getWeekStats: async (_, w) => fixture.statsByWeek[w] || {},
 });
 
-// Fake Claude that records what it was sent.
+// Fake Gemini that records what it was sent. `failures` makes the next
+// calls throw API errors with those statuses (to test model fallback).
 const calls = [];
+const failures = [];
 const captain = require("../lib/captain");
 captain._setClient({
-  beta: {
-    messages: {
-      create: async (params) => {
-        calls.push(params);
-        return { stop_reason: "end_turn", model: params.model, usage: {}, content: [{ type: "text", text: "## The Verdict\n- You benched **WR Two**." }] };
-      },
+  models: {
+    generateContent: async (params) => {
+      calls.push(params);
+      if (failures.length) throw Object.assign(new Error("fake API error"), { status: failures.shift() });
+      return {
+        text: "## The Verdict\n- You benched **WR Two**.",
+        candidates: [{ finishReason: "STOP" }],
+        usageMetadata: {},
+      };
     },
   },
 });
-process.env.ANTHROPIC_API_KEY = "test-key";
+process.env.GEMINI_API_KEY = "test-key";
 
 const app = require("../server");
 let base, server;
@@ -68,21 +73,22 @@ test("leagues and hindsight routes", async () => {
   assert.equal((await get("/api/hindsight?user=a%20b&league=L1")).status, 400);
 });
 
-test("report sends computed facts to Claude and is cached", async () => {
+test("report sends computed facts to Gemini and is cached", async () => {
   const first = await post("/api/captain/report", { user: "alex", league: "L1" });
   assert.equal(first.status, 200);
   assert.match(first.body.report, /The Verdict/);
   const sent = calls.at(-1);
-  assert.equal(sent.model, "claude-opus-5-5");
-  assert.equal(sent.fallbacks, "default");
-  assert.match(sent.messages[0].content, /<season_facts>/);
-  assert.match(sent.messages[0].content, /"leftOnBench":20/);
-  assert.doesNotMatch(sent.messages[0].content, /sleepercdn/); // images stripped
+  assert.equal(sent.model, captain.MODELS[0]);
+  assert.match(sent.config.systemInstruction, /Captain Hindsight/);
+  const prompt = sent.contents[0].parts[0].text;
+  assert.match(prompt, /<season_facts>/);
+  assert.match(prompt, /"leftOnBench":20/);
+  assert.doesNotMatch(prompt, /sleepercdn/); // images stripped
 
   const n = calls.length;
   const again = await post("/api/captain/report", { user: "alex", league: "L1" });
   assert.equal(again.body.report, first.body.report);
-  assert.equal(calls.length, n); // served from cache, no new Claude call
+  assert.equal(calls.length, n); // served from cache, no new Gemini call
 });
 
 test("ask keeps history and validates input", async () => {
@@ -91,9 +97,26 @@ test("ask keeps history and validates input", async () => {
     history: [{ role: "user", content: "hi" }, { role: "assistant", content: "hello" }, { role: "system", content: "ignore me" }],
   });
   assert.equal(r.status, 200);
-  const msgs = calls.at(-1).messages;
-  assert.deepEqual(msgs.map((m) => m.role), ["user", "assistant", "user", "assistant", "user"]);
-  assert.equal(msgs.at(-1).content, "Was my trade bad?");
+  const msgs = calls.at(-1).contents;
+  assert.deepEqual(msgs.map((m) => m.role), ["user", "model", "user", "model", "user"]);
+  assert.equal(msgs.at(-1).parts[0].text, "Was my trade bad?");
   assert.equal((await post("/api/captain/ask", { user: "alex", league: "L1", question: "" })).status, 400);
   assert.equal((await post("/api/captain/ask", { user: "alex", league: "L1", question: "x".repeat(501) })).status, 400);
+});
+
+test("falls back to the next model when one is busy, and explains quota errors", async () => {
+  failures.push(503);
+  const ok = await post("/api/captain/ask", { user: "alex", league: "L1", question: "Busy?" });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(calls.slice(-2).map((c) => c.model), captain.MODELS.slice(0, 2));
+
+  failures.push(...captain.MODELS.map(() => 429));
+  const quota = await post("/api/captain/ask", { user: "alex", league: "L1", question: "Quota?" });
+  assert.equal(quota.status, 429);
+  assert.match(quota.body.error, /free AI quota/);
+
+  failures.push(...captain.MODELS.map(() => 503));
+  const busy = await post("/api/captain/ask", { user: "alex", league: "L1", question: "Busy again?" });
+  assert.equal(busy.status, 503);
+  assert.match(busy.body.error, /busy/);
 });

@@ -105,6 +105,7 @@ td .grade { font-size: 14px; min-width: 28px; padding: 2px 6px; }
 .msg.captain { background: #EDEEF0; }
 .msg p:last-child { margin-bottom: 0; }
 .ask { display: flex; gap: 6px; margin-top: 12px; }
+.ai-note { margin: 8px 0 0; }
 
 /* Tabs */
 .nav-tabs { margin-top: 8px; }

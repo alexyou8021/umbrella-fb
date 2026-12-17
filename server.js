@@ -44,7 +44,9 @@ const validId = (s) => typeof s === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(s)
 function sendError(res, err) {
   const status = err.status || 500;
   if (status >= 500) console.error(err);
-  res.status(status).json({ error: status >= 500 ? "Something went wrong talking to Sleeper or Claude." : err.message });
+  // 503s from the Captain carry a friendly message; other server errors don't leak details.
+  const message = status < 500 || err.friendly ? err.message : "Something went wrong talking to Sleeper or the Captain's AI.";
+  res.status(status).json({ error: message });
 }
 
 async function userView(leagueId, user) {
@@ -55,7 +57,7 @@ async function userView(leagueId, user) {
 
 // ---------- API ----------
 
-// For the host's health checks: answers instantly, without calling Sleeper or Claude.
+// For the host's health checks: answers instantly, without calling Sleeper or Gemini.
 app.get("/healthz", (req, res) => res.json({ ok: true }));
 
 // GET /api/leagues?user=<username or id>&season=2026

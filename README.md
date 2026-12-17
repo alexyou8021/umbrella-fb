@@ -9,7 +9,7 @@ Enter a Sleeper username and pick a league to see:
 - **League:** standings with grades for every team, plus awards (worst drop, most lopsided trade, worst bench week...).
 - **The Captain:** an AI-written season report and a chat where you can ask Captain Hindsight about your decisions.
 
-Every number is computed in code from Sleeper data, using your league's own scoring settings. The AI (Claude) only explains those numbers; it is told never to invent stats.
+Every number is computed in code from Sleeper data, using your league's own scoring settings. The AI (Google Gemini, free tier) only explains those numbers; it is told never to invent stats.
 
 ## How it works
 
@@ -18,7 +18,7 @@ Every number is computed in code from Sleeper data, using your league's own scor
 | Sleeper API client (public, no key) with caching | `lib/sleeper.js` |
 | Fantasy scoring and best-possible lineup | `lib/scoring.js` |
 | Hindsight engine: moves, trades, lineups, grades, awards | `lib/hindsight.js` |
-| Captain Hindsight AI layer (report and chat) | `lib/captain.js` |
+| Captain Hindsight AI layer (report and chat, Gemini) | `lib/captain.js` |
 | Express server and API routes | `server.js` |
 | Front end | `public/` |
 
@@ -34,20 +34,22 @@ npm start            # http://localhost:8080
 
 ### Deploying to Render
 
-`render.yaml` describes the service. In Render, choose **New > Blueprint**, connect this repo and pick the branch to deploy, then paste your Anthropic API key when asked. Render installs, starts and redeploys on every push.
+`render.yaml` describes the service. In Render, choose **New > Blueprint**, connect this repo and pick the branch to deploy, then paste your Gemini API key when asked. Render installs, starts and redeploys on every push.
 
 ### Environment variables
 
 | Variable | Needed for | Default |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | The Captain's report and chat. Without it, everything else still works. | none |
-| `CAPTAIN_MODEL` | Which Claude model the Captain uses | `claude-opus-5-5` |
-| `CAPTAIN_EFFORT` | How hard the model thinks: `low`, `medium` or `high` | `medium` |
+| `GEMINI_API_KEY` | The Captain's report and chat (free key from Google AI Studio). Without it, everything else still works. | none |
+| `GEMINI_MODELS` | Gemini models to try, in order; the next one is used if a model is busy, out of free quota or retired | `gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.8-flash` |
+| `CAPTAIN_THINKING` | How much the model thinks: `MINIMAL`, `LOW`, `MEDIUM` or `HIGH` | `LOW` |
 | `AI_REQUESTS_PER_HOUR` | AI calls allowed per visitor per hour | `20` |
 | `TRUST_PROXY` | Set to `1` when hosted behind a proxy (Render, Fly, Railway...) so per-visitor limits see real IPs | off |
 | `PORT` | Port to listen on | `8080` |
 
-Reports are cached per team per week, so each team's report costs one Claude call per week.
+Reports are cached per team per week, so each team's report uses one Gemini call per week.
+
+**Free tier notes:** Google's free tier has per-minute and per-day limits; when they're hit, the Captain says so and everything else keeps working. On the free tier, Google may use prompts and responses to improve its products, and that includes questions visitors type into the chat.
 
 ## API
 
