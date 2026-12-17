@@ -32,6 +32,10 @@ npm test
 npm start            # http://localhost:8080
 ```
 
+### Deploying to Render
+
+`render.yaml` describes the service. In Render, choose **New > Blueprint**, connect this repo and pick the branch to deploy, then paste your Anthropic API key when asked. Render installs, starts and redeploys on every push.
+
 ### Environment variables
 
 | Variable | Needed for | Default |

@@ -55,6 +55,9 @@ async function userView(leagueId, user) {
 
 // ---------- API ----------
 
+// For the host's health checks: answers instantly, without calling Sleeper or Claude.
+app.get("/healthz", (req, res) => res.json({ ok: true }));
+
 // GET /api/leagues?user=<username or id>&season=2026
 app.get("/api/leagues", async (req, res) => {
   const { user, season } = req.query;

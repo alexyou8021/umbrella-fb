@@ -1,0 +1,24 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# In Render: New > Blueprint > pick this repo (and branch). Render reads this file.
+services:
+  - type: web
+    name: captain-hindsight
+    runtime: node
+    plan: free # sleeps after ~15 min idle; first visit after that takes 30-60s. Use "starter" for always-on.
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true # redeploy on every push to the chosen branch
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY # so per-visitor AI limits see real IPs behind Render's proxy
+        value: "1"
+      - key: CAPTAIN_MODEL
+        value: claude-opus-5-5
+      - key: CAPTAIN_EFFORT
+        value: medium
+      - key: AI_REQUESTS_PER_HOUR
+        value: "20"
+      - key: ANTHROPIC_API_KEY # secret: Render asks for it when the Blueprint is first created
+        sync: false
