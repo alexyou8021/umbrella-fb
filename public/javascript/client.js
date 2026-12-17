@@ -1,292 +1,323 @@
-function isMobile() {
-	var userAgent = window.navigator.userAgent;
-	if(userAgent.match(/Android/i)
- 		|| userAgent.match(/webOS/i)
- 		|| userAgent.match(/iPhone/i)
- 		|| userAgent.match(/iPad/i)
- 		|| userAgent.match(/iPod/i)
- 		|| userAgent.match(/BlackBerry/i)
- 		|| userAgent.match(/Windows Phone/i)) {
-		return true;
-	}
+// Captain Hindsight front end. All text is inserted with textContent, never
+// innerHTML, because team and player names come from other people.
+
+const $ = (id) => document.getElementById(id);
+
+// h("div", { class: "x" }, "text", child, ...)
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    el.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+  }
+  return el;
 }
 
-function togglePageDropdown() {
-	if (!isMobile()) {
-		return;
-	}
+const state = { user: null, league: null, data: null, history: [] };
 
-	var dropdownList = document.getElementById("pages");
-	var memberList = document.getElementById("member_list");
-	if (dropdownList.style.display == "block") {
-		dropdownList.style.display = "none";
-	} else {
-		dropdownList.style.display = "block";
-		memberList.style.display = "none";
-	}
+function setStatus(text, isError) {
+  const el = $("status");
+  el.hidden = !text;
+  el.className = "status" + (isError ? " error" : "");
+  el.textContent = text || "";
 }
 
-function toggleMemberDropdown() {
-	if (!isMobile()) {
-		return;
-	}
-
-	var dropdownList = document.getElementById("pages");
-	var memberList = document.getElementById("member_list");
-	if (memberList.style.display == "block") {
-		memberList.style.display = "none";
-	} else {
-		memberList.style.display = "block";
-		dropdownList.style.display = "none";
-	}
+async function api(path, body) {
+  const res = await fetch(path, body
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    : undefined);
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || `Request failed (${res.status})`);
+  return json;
 }
 
-function setQueryParams() {
-	window.location.search = "search=" + document.getElementById("search").value;
+function setUrl() {
+  const params = new URLSearchParams();
+  if (state.user) params.set("user", state.user);
+  if (state.league) params.set("league", state.league);
+  history.replaceState(null, "", "?" + params.toString());
 }
 
-function myFunction() {
-   var urlParams = new URLSearchParams(window.location.search);
-   var searchParam = urlParams.get('search');
-   if (searchParam == "") {
-       return;
-   }
+const fmt = (n) => (n == null ? "–" : Number(n).toFixed(2).replace(/\.00$/, ""));
+const signed = (n) => (n > 0 ? "+" : "") + fmt(n);
+const gradeClass = (g) => "grade grade-" + (g ? g.toLowerCase() : "none");
 
-  const HTTP = new XMLHttpRequest();
-  const url = "https://sleeper-wrapper.herokuapp.com/user/sleeper/" + searchParam;
-  //const url = "https://sleeper-wrapper.herokuapp.com/user/espn/" + searchParam;
-  HTTP.responseType = 'json';
-  HTTP.open("GET", url);
-  HTTP.send();
+// ---------- Search & league picking ----------
 
-  var transactions = document.getElementById("transaction_list");
-  transactions.style.textAlign = "center";
-  var loadingRow = document.createElement("div");
-  loadingRow.className = "row2";
-  loadingRow.textContent = "Getting data...";
-  transactions.appendChild(loadingRow);
-
-  HTTP.onreadystatechange=(e)=>{
-    var resp = HTTP.response;
-    transactions.innerHTML = "";
-
-    if (resp != null) {
-      console.log(resp);
-      var transactionDetails = resp["transaction_details"];
-      var leagueId = resp["league_id"];
-      var leagueName = resp["league_name"];
-      var leagueMembers = resp["league_members"];
-      var previousWeek = -1;
-      var weekRow = document.createElement("div");
-      weekRow.className = "row";
-      var totalScore = 0;
-
-      var leagueDropdown = document.getElementById("league_dropdown");
-      leagueDropdown.textContent = leagueName;
-      var caret = document.createElement("i");
-      caret.className = "fa fa-caret-down";
-      leagueDropdown.appendChild(caret);
-      leagueDropdown.style.display = "inline";
-
-      var memberList = document.getElementById("member_list");
-      memberList.innerHTML = "";
-      for(var i = 0; i < leagueMembers.length; i++)
-      {
-      	var member = document.createElement("a");
-	var teamName = leagueMembers[i]["team_name"];
-	if (teamName == "") {
-		var ownerName = leagueMembers[i]["owner_username"];
-		teamName = "Team " + ownerName;
-	}
-	if (leagueMembers[i]["owner_id"] == searchParam) {
-		member.style.fontWeight = "bold";
-	}
-	member.textContent = teamName;
-        member.href = window.location.origin + "?search=" + leagueMembers[i]["owner_id"];
-        memberList.appendChild(member);
-      }
-
-      for(var i = 0; i < transactionDetails.length; i++) 
-      {
-        var obj = transactionDetails[i];
-		var week = obj["week"];
-		var adds = obj["adds"];
-		var drops = obj["drops"];
-		var score = obj["score"];
-		var type = transactionTypeToString(obj["type"]);
-		console.log(score);
-		totalScore += score;
-
-		if (previousWeek != week) 
-		{
-			if (previousWeek != -1) 
-			{
-	        		transactions.appendChild(weekRow);
-	      			weekRow = document.createElement("div");
-	      			weekRow.className = "row";
-			}
-			var weekText = createWeekRow(week);
-			weekRow.appendChild(weekText);
-			previousWeek = week;
-		}
-		else 
-		{
-			var divider = document.createElement("hr");
-			weekRow.appendChild(divider);
-		}
-
-	    var transactionRow = document.createElement("div");
-		transactionRow.className = "col-container"
-		transactionRow.appendChild(createTransactionColumn(adds, "Added"));
-		transactionRow.appendChild(createTransactionDescription(type, score));
-		transactionRow.appendChild(createTransactionColumn(drops, "Dropped"));
-	    transactionRow.appendChild(document.createElement("br"));
-		weekRow.appendChild(transactionRow);
-      }
-      transactions.appendChild(weekRow);
-      transactions.appendChild(createTotalRow(transactionDetails.length, totalScore.toFixed(2)));
-    }
+async function searchUser(username) {
+  state.user = username;
+  state.league = null;
+  $("results").hidden = true;
+  $("league_picker").hidden = true;
+  setStatus("Looking you up on Sleeper...");
+  try {
+    const { leagues, season, user } = await api(`/api/leagues?user=${encodeURIComponent(username)}`);
+    if (!leagues.length) return setStatus(`${user.name} has no ${season} leagues on Sleeper.`, true);
+    if (leagues.length === 1) return loadLeague(leagues[0].id);
+    setStatus("");
+    const picker = $("league_picker");
+    picker.replaceChildren(
+      h("h2", null, `Pick a ${season} league`),
+      h("div", { class: "league-list" },
+        leagues.map((l) => h("button", { class: "btn league-btn", onclick: () => loadLeague(l.id) }, l.name, h("span", { class: "muted" }, ` ${l.teams} teams`))),
+      ),
+    );
+    picker.hidden = false;
+  } catch (err) {
+    setStatus(err.message, true);
   }
 }
 
-function transactionTypeToString(type) {
-	switch(type) {
-	case "free_agent":
-		return "FREE AGENT PICKUP"
-	case "waiver":
-		return "WAIVER PICKUP"
-	case "trade":
-		return "TRADE";
-	default:
-		return "";
-	}
+async function loadLeague(leagueId, user) {
+  if (user) state.user = user;
+  state.league = leagueId;
+  state.history = [];
+  setUrl();
+  $("league_picker").hidden = true;
+  setStatus("Crunching the whole season with perfect hindsight...");
+  try {
+    state.data = await api(`/api/hindsight?user=${encodeURIComponent(state.user)}&league=${encodeURIComponent(leagueId)}`);
+    setStatus("");
+    render();
+  } catch (err) {
+    setStatus(err.message, true);
+  }
 }
 
-function createWeekRow(week) {
-	var weekText = document.createElement("div");
-	weekText.textContent = "WEEK " + week;
-	weekText.className = "row2";
-	return weekText;
+// ---------- Rendering ----------
+
+function render() {
+  const d = state.data;
+  $("intro").hidden = true;
+  $("results").hidden = false;
+  renderSummary(d);
+  $("captain_off").hidden = d.aiEnabled;
+  $("captain_on").hidden = !d.aiEnabled;
+  $("report").replaceChildren();
+  $("chat").replaceChildren();
+  $("report_btn").hidden = false;
+  renderWeeks(d.weeks);
+  renderMoves(d.moves);
+  renderLeague(d);
 }
 
-function createTransactionDescription(type, score) {
-	var col = document.createElement("div");
-	col.className = "column2";
-
-	var typeRow = document.createElement("h2");
-	typeRow.style.fontWeight = "bold";
-	typeRow.textContent = type;
-	if (score > 0) {
-		typeRow.style.color = "green";
-	} else if (score < 0) {
-		typeRow.style.color = "red";
-	}
-	col.appendChild(typeRow);
-
-	var scoreRow = document.createElement("h2");
-	scoreRow.style.fontWeight = "bold";
-	scoreRow.textContent = "Transaction Score: " + score;
-	col.appendChild(scoreRow);
-	return col;
+function stat(label, value, extraClass) {
+  return h("div", { class: "stat" }, h("div", { class: "stat-value " + (extraClass || "") }, value), h("div", { class: "stat-label" }, label));
 }
 
-function createTransactionColumn(players, type) {
-	var col = document.createElement("div");
-	col.className = "column"
-	for (var index in players) {
-		var player = players[index];
-		var id = player.id; //key is the index essentially bc of for loop
-		var name = player.name;
-		var imageURL = player.image_url;
-		var link = player.hyperlink;
-
-		if (id == "waiver") {
-			name = "$" + name + " FAAB";
-			imageURL = "faab.png";
-		}
-
-		var hyperlink = document.createElement("a");
-
-		hyperlink.href = link;
-		hyperlink.target = '_blank';
-
-		var hyperlink2 = document.createElement("a");
-		hyperlink2.href = link;
-		hyperlink2.target = '_blank';
-
-		var image = document.createElement("IMG");
-		image.src = imageURL;
-
-		if (isNaN(id)) {
-			image.className = "team";
-		} else {
-			image.className = "player";
-		}
-
-		hyperlink.appendChild(image);
-		col.appendChild(hyperlink);
-
-		var desc = document.createElement("p");
-		desc.className = "row"
-		desc.textContent = type;
-
-		col.appendChild(desc);
-
-		var nameDiv = document.createElement("p");
-		nameDiv.className = "row"
-		nameDiv.style.fontWeight = "bold";
-		nameDiv.style.color = "black";
-		nameDiv.textContent = name;
-		hyperlink2.appendChild(nameDiv);
-		col.appendChild(hyperlink2);
-		col.appendChild(nameDiv);
-	}
-	return col;
+function renderSummary(d) {
+  const t = d.team;
+  $("summary").replaceChildren(
+    h("div", { class: "summary-head" },
+      t.avatar && h("img", { class: "avatar", src: t.avatar, alt: "" }),
+      h("div", null,
+        h("h2", null, t.teamName),
+        h("div", { class: "muted" }, `${t.owner} · ${d.league.name} · ${d.league.scoringType} · through week ${d.league.lastFinalWeek}`),
+      ),
+    ),
+    h("div", { class: "grades" },
+      ["lineups", "pickups", "trades"].map((k) =>
+        h("div", { class: "grade-box" }, h("div", { class: gradeClass(t.grades[k]) }, t.grades[k] || "–"), h("div", { class: "stat-label" }, k)),
+      ),
+    ),
+    h("div", { class: "stats" },
+      stat("Record", t.record),
+      stat("Points left on bench", fmt(t.leftOnBench)),
+      stat("Losses your best lineup would have won", t.hindsightLosses, t.hindsightLosses ? "bad" : ""),
+      stat("Lineup efficiency", t.lineupEfficiency == null ? "–" : `${fmt(t.lineupEfficiency)}%`),
+      stat("Net points from pickups", signed(t.pickupNet), t.pickupNet >= 0 ? "good" : "bad"),
+      stat("Net points from trades", t.grades.trades ? signed(t.tradeNet) : "–", t.tradeNet >= 0 ? "good" : "bad"),
+    ),
+  );
 }
 
-function createTotalRow(totalTransactions, totalScore) {
-	var row = document.createElement("div");
-	row.className = "row";
-	row.backgroundColor = "aliceblue";
-
-	var titleRow = document.createElement("div");
-	titleRow.className = "row2";
-	titleRow.textContent = "TOTAL";
-	titleRow.backgroundColor = "burlywood";
-	row.appendChild(titleRow);
-
-	var subtitleRow = document.createElement("div");
-	subtitleRow.className = "col-container";
-
-	var col1 = document.createElement("div");
-	col1.className = "column3";
-	col1.textContent = "Transactions:\n" + totalTransactions;
-
-	var col2 = document.createElement("div");
-	col2.className = "column3";
-	col2.textContent = "Score:\n" + totalScore;
-
-	var col3 = document.createElement("div");
-	col3.className = "column3";
-	col3.textContent = "Grade:\n" + calculateGrade(totalScore);
-
-	subtitleRow.appendChild(col1);
-	subtitleRow.appendChild(col2);
-	subtitleRow.appendChild(col3);
-	row.appendChild(subtitleRow);
-
-	return row;
+function renderWeeks(weeks) {
+  const rows = weeks.slice().reverse().map((w) =>
+    h("tr", { class: w.hindsightLoss ? "hindsight-loss" : "" },
+      h("td", null, w.week),
+      h("td", null, w.result ? `${w.result} ${fmt(w.actual)}–${fmt(w.opponentPoints)}` : fmt(w.actual), w.opponent && h("div", { class: "muted small" }, `vs ${w.opponent}`)),
+      h("td", null, fmt(w.best)),
+      h("td", { class: w.leftOnBench > 0 ? "bad" : "" }, fmt(w.leftOnBench)),
+      h("td", null,
+        w.hindsightLoss && h("strong", null, "Should have won. "),
+        w.shouldHaveStarted.length
+          ? w.shouldHaveStarted.map((p) => `${p.name} (${fmt(p.points)})`).join(", ")
+          : h("span", { class: "muted" }, "Perfect lineup"),
+      ),
+    ),
+  );
+  $("tab_weeks").replaceChildren(
+    h("table", { class: "table table-ch" },
+      h("thead", null, h("tr", null, ["Week", "Result", "Best possible", "Left on bench", "Should have started"].map((c) => h("th", null, c)))),
+      h("tbody", null, rows),
+    ),
+  );
 }
 
-function calculateGrade(score) {
-	if (score <= 0) {
-		return "F";
-	} else if (score <= 50) {
-		return "D";
-	} else if (score <= 200) {
-		return "C";
-	} else if (score <= 400) {
-		return "B";
-	}
-	return "A";
+const TYPE_LABEL = { waiver: "Waiver pickup", free_agent: "Free agent pickup", trade: "Trade" };
+
+function playerChip(p, points, label) {
+  return h("a", { class: "player-chip", href: `https://sleeper.com/players/nfl/${p.id}`, target: "_blank", rel: "noopener" },
+    h("img", { src: p.image, alt: "", loading: "lazy", onerror: (e) => (e.target.style.visibility = "hidden") }),
+    h("div", null, h("div", { class: "player-name" }, p.name), h("div", { class: "muted small" }, `${p.position || ""} · ${label}: ${fmt(points)}`)),
+  );
 }
+
+function renderMoves(moves) {
+  if (!moves.length) {
+    $("tab_moves").replaceChildren(h("p", { class: "muted" }, "No pickups or trades yet. Bold strategy."));
+    return;
+  }
+  $("tab_moves").replaceChildren(
+    ...moves.map((m) =>
+      h("div", { class: "move" },
+        h("div", { class: "move-head" },
+          h("span", { class: "move-type" }, `Week ${m.week} · ${TYPE_LABEL[m.type]}`, m.partners.length ? ` with ${m.partners.join(", ")}` : ""),
+          m.pending
+            ? h("span", { class: "muted" }, "Too soon to judge")
+            : h("span", { class: "move-net " + (m.net >= 0 ? "good" : "bad") }, `${signed(m.net)} pts`),
+        ),
+        h("div", { class: "move-body" },
+          h("div", { class: "move-col" }, h("div", { class: "col-title" }, "Added"),
+            m.adds.length ? m.adds.map((p) => playerChip(p, p.pointsForYou, "for you")) : h("span", { class: "muted" }, "—"),
+            m.faabSpent ? h("div", { class: "faab" }, h("img", { src: "faab.png", alt: "" }), ` $${m.faabSpent} FAAB`) : null,
+            m.faabTraded > 0 ? h("div", { class: "faab" }, `+$${m.faabTraded} FAAB`) : null,
+            m.picks.filter((p) => p.direction === "received").map((p) => h("div", { class: "pick" }, `${p.season} round ${p.round} pick`)),
+          ),
+          h("div", { class: "move-col" }, h("div", { class: "col-title" }, "Gave up"),
+            m.drops.length ? m.drops.map((p) => playerChip(p, p.pointsAfter, "scored after")) : h("span", { class: "muted" }, "—"),
+            m.faabTraded < 0 ? h("div", { class: "faab" }, `$${-m.faabTraded} FAAB`) : null,
+            m.picks.filter((p) => p.direction === "sent").map((p) => h("div", { class: "pick" }, `${p.season} round ${p.round} pick`)),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function renderLeague(d) {
+  const a = d.awards;
+  const award = (title, text) => text && h("div", { class: "award" }, h("div", { class: "award-title" }, title), h("div", null, text));
+  $("tab_league").replaceChildren(
+    h("div", { class: "awards" },
+      award("Best pickup", a.bestPickup && `${a.bestPickup.team}: ${a.bestPickup.adds.join(", ")} (week ${a.bestPickup.week}, ${signed(a.bestPickup.net)})`),
+      award("Worst pickup", a.worstPickup && `${a.worstPickup.team}: ${a.worstPickup.adds.join(", ") || "dropped " + a.worstPickup.drops.join(", ")} (week ${a.worstPickup.week}, ${signed(a.worstPickup.net)})`),
+      award("Worst drop", a.worstDrop && `${a.worstDrop.team} dropped ${a.worstDrop.player} in week ${a.worstDrop.week}. He scored ${fmt(a.worstDrop.pointsAfter)} after.`),
+      award("Most lopsided trade", a.mostLopsidedTrade && `${a.mostLopsidedTrade.team} won by ${fmt(a.mostLopsidedTrade.net)} (week ${a.mostLopsidedTrade.week})`),
+      award("Worst bench week", a.worstBenchWeek && `${a.worstBenchWeek.team}: ${fmt(a.worstBenchWeek.leftOnBench)} left on the bench in week ${a.worstBenchWeek.week}${a.worstBenchWeek.lost ? " (and lost)" : ""}`),
+      award("Most losses that should've been wins", a.mostHindsightLosses && `${a.mostHindsightLosses.team}: ${a.mostHindsightLosses.count}`),
+      award("Best lineup setter", a.bestLineupSetter && `${a.bestLineupSetter.team}: ${fmt(a.bestLineupSetter.efficiency)}% efficiency`),
+    ),
+    h("table", { class: "table table-ch" },
+      h("thead", null, h("tr", null, ["Team", "Record", "Points", "Left on bench", "Lineups", "Pickups", "Trades"].map((c) => h("th", null, c)))),
+      h("tbody", null,
+        d.standings.map((t) =>
+          h("tr", { class: t.rosterId === d.team.rosterId ? "me" : "" },
+            h("td", null, h("a", { href: "#", onclick: (e) => { e.preventDefault(); if (t.ownerId) loadLeague(d.league.id, t.ownerId); } }, t.teamName), h("div", { class: "muted small" }, t.owner)),
+            h("td", null, t.record),
+            h("td", null, fmt(t.pointsFor)),
+            h("td", null, fmt(t.leftOnBench)),
+            ["lineups", "pickups", "trades"].map((k) => h("td", null, h("span", { class: gradeClass(t.grades[k]) }, t.grades[k] || "–"))),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+// Minimal, safe renderer for the Captain's "## heading" / "- bullet" / **bold** text.
+function renderCaptainText(text) {
+  const out = [];
+  let list = null;
+  const inline = (line) => {
+    const parts = line.split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((p) => (p.startsWith("**") && p.endsWith("**") ? h("strong", null, p.slice(2, -2)) : p));
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) { list = null; continue; }
+    if (line.startsWith("#")) { list = null; out.push(h("h3", null, inline(line.replace(/^#+\s*/, "")))); continue; }
+    if (/^[-*]\s+/.test(line)) {
+      if (!list) { list = h("ul"); out.push(list); }
+      list.appendChild(h("li", null, inline(line.replace(/^[-*]\s+/, ""))));
+      continue;
+    }
+    list = null;
+    out.push(h("p", null, inline(line)));
+  }
+  return out;
+}
+
+// ---------- The Captain ----------
+
+async function getReport() {
+  const btn = $("report_btn");
+  btn.disabled = true;
+  btn.textContent = "The Captain is reviewing your season...";
+  try {
+    const { report } = await api("/api/captain/report", { user: state.user, league: state.league });
+    $("report").replaceChildren(...renderCaptainText(report));
+    btn.hidden = true;
+  } catch (err) {
+    $("report").replaceChildren(h("p", { class: "error" }, err.message));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Get my hindsight report";
+  }
+}
+
+async function ask(question) {
+  const chat = $("chat");
+  chat.appendChild(h("div", { class: "msg me" }, question));
+  const pending = h("div", { class: "msg captain muted" }, "Thinking about what you should have done...");
+  chat.appendChild(pending);
+  try {
+    const { answer } = await api("/api/captain/ask", { user: state.user, league: state.league, question, history: state.history });
+    pending.className = "msg captain";
+    pending.replaceChildren(...renderCaptainText(answer));
+    state.history.push({ role: "user", content: question }, { role: "assistant", content: answer });
+  } catch (err) {
+    pending.className = "msg captain error";
+    pending.textContent = err.message;
+  }
+}
+
+// ---------- Wiring ----------
+
+$("search_form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = $("search").value.trim();
+  if (v) searchUser(v);
+});
+$("report_btn").addEventListener("click", getReport);
+$("ask_form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const q = $("question").value.trim();
+  if (!q) return;
+  $("question").value = "";
+  ask(q);
+});
+$("tabs").addEventListener("click", (e) => {
+  const tab = e.target.dataset && e.target.dataset.tab;
+  if (!tab) return;
+  e.preventDefault();
+  for (const li of $("tabs").children) li.classList.toggle("active", li.firstElementChild.dataset.tab === tab);
+  for (const name of ["weeks", "moves", "league"]) $("tab_" + name).hidden = name !== tab;
+});
+
+// Shareable links: ?user=alex&league=123
+(function init() {
+  const params = new URLSearchParams(location.search);
+  const user = params.get("user") || params.get("search"); // "search" = old v1 links
+  const league = params.get("league");
+  if (!user) return;
+  $("search").value = user;
+  if (league) loadLeague(league, user);
+  else searchUser(user);
+})();

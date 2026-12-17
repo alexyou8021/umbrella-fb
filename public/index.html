@@ -3,51 +3,64 @@
   <head>
     <meta charset="utf-8">
     <title>Captain Hindsight</title>
-    <link rel="stylesheet" href="css/styles.css?v=1.0">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Grade your Sleeper fantasy football moves with perfect hindsight.">
     <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
-    <script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js"></script>
+    <link rel="stylesheet" href="css/styles.css?v=2.0">
     <script data-ad-client="ca-pub-6880566092237886" async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
   </head>
 
-  <nav class="navbar navbar-inverse navbar-fixed-top">
-      <div class="dropdown" style="float:left;" onclick="togglePageDropdown()">
-        <button class="dropbtn">
-          <i class="fa fa-bars"></i>
-        </button>
-        <div class="dropdown-content" id="pages">
-          <a>Home</a>
-	  <a>About</a>
-	  <a>Login</a>
-        </div>
+  <body>
+    <nav class="navbar navbar-inverse navbar-fixed-top">
+      <div class="container">
+        <a class="navbar-brand-ch" href="/">Captain Hindsight</a>
+        <form class="navbar-form navbar-right" id="search_form">
+          <input type="text" class="form-control" placeholder="Sleeper username" id="search" autocomplete="off">
+          <button type="submit" class="btn">Go</button>
+        </form>
       </div>
-      <div class="navbar-header">
-        <a class="navbar-brand" href="" id="home">Captain Hindsight</a>
-        <div class="dropdown" style="float:right;">
-          <button class="dropbtn" style="display:none;" id="league_dropdown" onclick="toggleMemberDropdown()">
-            League
-            <i class="fa fa-caret-down"></i>
-          </button>
-        <div class="dropdown-content" id="member_list">
-        </div>
+    </nav>
+
+    <main class="container" id="app">
+      <section id="intro" class="panel-ch">
+        <h1>Hindsight is 20/20.</h1>
+        <p>Enter your Sleeper username to see every waiver pickup, drop, trade and lineup decision you made this season,
+        graded with perfect hindsight. Then let Captain Hindsight tell you what you <em>should</em> have done.</p>
+      </section>
+
+      <section id="status" class="status" hidden></section>
+      <section id="league_picker" class="panel-ch" hidden></section>
+
+      <div id="results" hidden>
+        <section id="summary" class="panel-ch"></section>
+
+        <section id="captain" class="panel-ch">
+          <h2><i class="fa fa-user-secret"></i> The Captain</h2>
+          <div id="captain_off" class="muted" hidden>The Captain's AI isn't set up on this server yet.</div>
+          <div id="captain_on">
+            <button class="btn btn-captain" id="report_btn">Get my hindsight report</button>
+            <div id="report" class="report"></div>
+            <div id="chat" class="chat"></div>
+            <form id="ask_form" class="ask">
+              <input type="text" class="form-control" id="question" maxlength="500"
+                placeholder="Ask the Captain: &quot;Should I have kept my week 3 drop?&quot;">
+              <button type="submit" class="btn">Ask</button>
+            </form>
+          </div>
+        </section>
+
+        <ul class="nav nav-tabs" id="tabs">
+          <li class="active"><a href="#" data-tab="weeks">Lineup regrets</a></li>
+          <li><a href="#" data-tab="moves">Moves</a></li>
+          <li><a href="#" data-tab="league">League</a></li>
+        </ul>
+        <section id="tab_weeks" class="tab-ch"></section>
+        <section id="tab_moves" class="tab-ch" hidden></section>
+        <section id="tab_league" class="tab-ch" hidden></section>
       </div>
-    </div>
-      <form class="navbar-form navbar-right">
-        <div class="form-group">
-          <button type="button" class="btn" style="float:right" onclick="setQueryParams()">Submit</button>
-          <div style="overflow: hidden; padding-right: .5em;">
-            <input type="text" class="form-control" placeholder="Enter Sleeper ID" name="search" id="search">
-          </div>  
-        </div>
-      </form>             
-    </div>
-  </nav>
+    </main>
 
-  <body onload="myFunction()">
-    <div id="transaction_list" class="content"></div>
-
-    <script src="javascript/client.js"></script>
+    <script src="javascript/client.js?v=2.0"></script>
   </body>
 </html>
