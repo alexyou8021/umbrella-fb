@@ -5,11 +5,22 @@ Grades every move you made in your Sleeper fantasy football league, with perfect
 Enter a Sleeper username and pick a league to see:
 
 - **Lineup regrets:** your best possible lineup each week, the points you left on the bench, and the losses your best lineup would have won.
-- **Moves:** every waiver pickup, free-agent pickup and trade, scored by what the players you added scored for you minus what the players you gave up scored afterwards. FAAB and draft picks are shown too.
+- **Moves:** every waiver pickup, free-agent pickup and trade, scored by the value the players you added gave you minus the value the players you gave up produced afterwards. FAAB and draft picks are shown too.
 - **League:** standings with grades for every team, plus awards (worst drop, most lopsided trade, worst bench week...).
 - **The Captain:** an AI-written season report and a chat where you can ask Captain Hindsight about your decisions.
 
 Every number is computed in code from Sleeper data, using your league's own scoring settings. The AI (Google Gemini, free tier) only explains those numbers; it is told never to invent stats.
+
+### How moves are valued
+
+Raw points don't compare across positions: a tight end who scores 9 is worth more than a wide receiver who scores 9, because a waiver-wire TE scores less than a waiver-wire WR. So moves are judged on **points over replacement**:
+
+1. Each week, every team's starting lineup is filled league-wide with the highest scorers (flex and superflex slots included).
+2. A position's weekly replacement level is the average of the next best players at that position, one per team.
+3. Those weekly levels are averaged over the season, so one boom week doesn't move the bar.
+4. A player's value is the sum, over weeks, of their points minus their position's replacement level. A week below replacement counts as 0, since you'd have started the waiver option.
+
+The level adapts to each league's roster settings: in a superflex league, replacement QBs are backups, so starting QBs are worth far more. Raw points are still shown next to every player, and on hover over a move's value.
 
 ## How it works
 

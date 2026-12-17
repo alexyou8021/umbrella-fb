@@ -131,8 +131,8 @@ function renderSummary(d) {
       stat("Points left on bench", fmt(t.leftOnBench)),
       stat("Losses your best lineup would have won", t.hindsightLosses, t.hindsightLosses ? "bad" : ""),
       stat("Lineup efficiency", t.lineupEfficiency == null ? "–" : `${fmt(t.lineupEfficiency)}%`),
-      stat("Net points from pickups", signed(t.pickupNet), t.pickupNet >= 0 ? "good" : "bad"),
-      stat("Net points from trades", t.grades.trades ? signed(t.tradeNet) : "–", t.tradeNet >= 0 ? "good" : "bad"),
+      stat("Net value from pickups (pts over replacement)", signed(t.pickupNet), t.pickupNet >= 0 ? "good" : "bad"),
+      stat("Net value from trades (pts over replacement)", t.grades.trades ? signed(t.tradeNet) : "–", t.tradeNet >= 0 ? "good" : "bad"),
     ),
   );
 }
@@ -162,10 +162,19 @@ function renderWeeks(weeks) {
 
 const TYPE_LABEL = { waiver: "Waiver pickup", free_agent: "Free agent pickup", trade: "Trade" };
 
-function playerChip(p, points, label) {
-  return h("a", { class: "player-chip", href: `https://sleeper.com/players/nfl/${p.id}`, target: "_blank", rel: "noopener" },
+function playerChip(p, points, value, label) {
+  return h("a", {
+      class: "player-chip",
+      href: `https://sleeper.com/players/nfl/${p.id}`,
+      target: "_blank",
+      rel: "noopener",
+      title: `Replacement-level ${p.position}: ${fmt(p.replacementLevel)} pts a week`,
+    },
     h("img", { src: p.image, alt: "", loading: "lazy", onerror: (e) => (e.target.style.visibility = "hidden") }),
-    h("div", null, h("div", { class: "player-name" }, p.name), h("div", { class: "muted small" }, `${p.position || ""} · ${label}: ${fmt(points)}`)),
+    h("div", null,
+      h("div", { class: "player-name" }, p.name),
+      h("div", { class: "muted small" }, `${p.position || ""} · ${label}: ${fmt(points)} pts (${signed(value)} over replacement)`),
+    ),
   );
 }
 
@@ -181,17 +190,17 @@ function renderMoves(moves) {
           h("span", { class: "move-type" }, `Week ${m.week} · ${TYPE_LABEL[m.type]}`, m.partners.length ? ` with ${m.partners.join(", ")}` : ""),
           m.pending
             ? h("span", { class: "muted" }, "Too soon to judge")
-            : h("span", { class: "move-net " + (m.net >= 0 ? "good" : "bad") }, `${signed(m.net)} pts`),
+            : h("span", { class: "move-net " + (m.net >= 0 ? "good" : "bad"), title: `Raw points: ${signed(m.rawNet)}` }, `${signed(m.net)} value`),
         ),
         h("div", { class: "move-body" },
           h("div", { class: "move-col" }, h("div", { class: "col-title" }, "Added"),
-            m.adds.length ? m.adds.map((p) => playerChip(p, p.pointsForYou, "for you")) : h("span", { class: "muted" }, "—"),
+            m.adds.length ? m.adds.map((p) => playerChip(p, p.pointsForYou, p.valueForYou, "for you")) : h("span", { class: "muted" }, "—"),
             m.faabSpent ? h("div", { class: "faab" }, h("img", { src: "faab.png", alt: "" }), ` $${m.faabSpent} FAAB`) : null,
             m.faabTraded > 0 ? h("div", { class: "faab" }, `+$${m.faabTraded} FAAB`) : null,
             m.picks.filter((p) => p.direction === "received").map((p) => h("div", { class: "pick" }, `${p.season} round ${p.round} pick`)),
           ),
           h("div", { class: "move-col" }, h("div", { class: "col-title" }, "Gave up"),
-            m.drops.length ? m.drops.map((p) => playerChip(p, p.pointsAfter, "scored after")) : h("span", { class: "muted" }, "—"),
+            m.drops.length ? m.drops.map((p) => playerChip(p, p.pointsAfter, p.valueAfter, "scored after")) : h("span", { class: "muted" }, "—"),
             m.faabTraded < 0 ? h("div", { class: "faab" }, `$${-m.faabTraded} FAAB`) : null,
             m.picks.filter((p) => p.direction === "sent").map((p) => h("div", { class: "pick" }, `${p.season} round ${p.round} pick`)),
           ),
@@ -208,7 +217,7 @@ function renderLeague(d) {
     h("div", { class: "awards" },
       award("Best pickup", a.bestPickup && `${a.bestPickup.team}: ${a.bestPickup.adds.join(", ")} (week ${a.bestPickup.week}, ${signed(a.bestPickup.net)})`),
       award("Worst pickup", a.worstPickup && `${a.worstPickup.team}: ${a.worstPickup.adds.join(", ") || "dropped " + a.worstPickup.drops.join(", ")} (week ${a.worstPickup.week}, ${signed(a.worstPickup.net)})`),
-      award("Worst drop", a.worstDrop && `${a.worstDrop.team} dropped ${a.worstDrop.player} in week ${a.worstDrop.week}. He scored ${fmt(a.worstDrop.pointsAfter)} after.`),
+      award("Worst drop", a.worstDrop && `${a.worstDrop.team} dropped ${a.worstDrop.player} in week ${a.worstDrop.week}. They scored ${fmt(a.worstDrop.pointsAfter)} after (${signed(a.worstDrop.valueAfter)} over replacement).`),
       award("Most lopsided trade", a.mostLopsidedTrade && `${a.mostLopsidedTrade.team} won by ${fmt(a.mostLopsidedTrade.net)} (week ${a.mostLopsidedTrade.week})`),
       award("Worst bench week", a.worstBenchWeek && `${a.worstBenchWeek.team}: ${fmt(a.worstBenchWeek.leftOnBench)} left on the bench in week ${a.worstBenchWeek.week}${a.worstBenchWeek.lost ? " (and lost)" : ""}`),
       award("Most losses that should've been wins", a.mostHindsightLosses && `${a.mostHindsightLosses.team}: ${a.mostHindsightLosses.count}`),
