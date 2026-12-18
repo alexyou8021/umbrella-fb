@@ -105,4 +105,16 @@ const transactions = [
   { transaction_id: "t5", type: "free_agent", status: "complete", leg: 4, roster_ids: [1], adds: { t1: 1 }, drops: {} },
 ];
 
-module.exports = { league, users, rosters, players, matchupsByWeek, statsByWeek, transactions, lastWeek: 3 };
+// A 3-round snake draft between teams 1 and 2 (slot 1 = alex, slot 2 = mike).
+const draft = { draft_id: "D1", type: "snake", status: "complete", season: "2026", settings: { rounds: 3 }, slot_to_roster_id: { 1: 1, 2: 2 } };
+const pick = (pick_no, round, draft_slot, player_id) => ({ pick_no, round, draft_slot, player_id, picked_by: "", metadata: {} });
+const draftPicks = [
+  pick(1, 1, 1, "q1"),
+  pick(2, 1, 2, "x1"),
+  pick(3, 2, 2, "x2"),
+  pick(4, 2, 1, "r1"),
+  pick(5, 3, 1, "w1"),
+  pick(6, 3, 2, "x3"),
+];
+
+module.exports = { league, users, rosters, players, matchupsByWeek, statsByWeek, transactions, lastWeek: 3, draft, draftPicks };

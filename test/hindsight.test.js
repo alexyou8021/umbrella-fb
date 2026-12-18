@@ -76,7 +76,7 @@ test("computeHindsight grades lineups, pickups and trades", () => {
   assert.deepEqual(trade.picks, [{ season: "2027", round: 3, direction: "received" }]);
   assert.equal(trade.faabTraded, -5);
 
-  assert.deepEqual(me.team.grades, { lineups: "B", pickups: "B", trades: "D" });
+  assert.deepEqual(me.team.grades, { lineups: "B", pickups: "B", trades: "D", draft: "D" });
 
   // Failed and commissioner transactions are ignored.
   assert.equal(result.moves[3], undefined);
@@ -173,4 +173,49 @@ test("pickup grades go by value per move, so busy managers aren't punished for v
   assert.equal(gradeNet(-60, 7), "D");
   assert.equal(gradeNet(-100, 7), "F");
   assert.equal(gradeNet(12, 1), "A"); // 12 / (1 + 3)
+});
+
+test("draft review compares every pick with a hindsight redraft", () => {
+  const me = forUser(computeHindsight(fixture), "u1");
+  const d = me.draft;
+  assert.equal(d.status, "complete");
+  // Season value (WR bar 12.5, others 0): QB One 60, Team2 QB 45, Team2 RB 31, RB One 30,
+  // Team2 WR 29 - 37.5 = -8.5, WR One 23 - 37.5 = -14.5. Redraft gives pick k the k-th best.
+  assert.deepEqual(
+    d.mine.picks.map((p) => [p.pick, p.name, p.value, p.hindsightValue, p.vsSlot]),
+    [[1, "QB One", 60, 60, 0], [4, "RB One", 30, 30, 0], [5, "WR One", -14.5, -8.5, -6]],
+  );
+  assert.deepEqual(d.mine.picks[2].shouldHaveTaken, { id: "x3", name: "Team2 WR", position: "WR", value: -8.5, pick: 6 });
+  assert.equal(d.mine.picks[0].shouldHaveTaken, null);
+  assert.equal(d.mine.vsSlot, -6);
+  assert.equal(d.mine.hits, 2);
+  assert.equal(d.mine.stillOnRoster, 3);
+  assert.equal(d.mine.grade, "D"); // one standard deviation below the league
+  assert.deepEqual(d.league.map((t) => [t.teamName, t.vsSlot, t.grade]), [["Team mike", 6, "A"], ["Captain's Crew", -6, "D"]]);
+  assert.equal(d.awards.biggestSteal.player, "Team2 WR");
+  assert.equal(d.awards.biggestBust.player, "WR One");
+  assert.equal(d.awards.bestFirstRounder.player, "QB One");
+  assert.equal(me.team.grades.draft, "D");
+});
+
+test("draft review explains when there's nothing to review", () => {
+  const { reviewDraft } = require("../lib/draft");
+  const ctx = { weeks: [1] };
+  assert.equal(reviewDraft(null, [], ctx).status, "none");
+  assert.equal(reviewDraft({ status: "drafting" }, [], ctx).status, "drafting");
+  assert.equal(reviewDraft({ status: "complete" }, [], ctx).status, "none");
+  assert.equal(reviewDraft({ status: "complete" }, [{ player_id: "q1" }], { weeks: [] }).status, "early");
+});
+
+test("auction drafts are judged by price rank", () => {
+  const auction = {
+    ...fixture,
+    draft: { ...fixture.draft, type: "auction" },
+    // Same players, but alex paid the most for WR One.
+    draftPicks: fixture.draftPicks.map((p) => ({ ...p, metadata: { amount: String({ w1: 60, q1: 50, x1: 40, x2: 30, r1: 20, x3: 10 }[p.player_id]) } })),
+  };
+  const wr = forUser(computeHindsight(auction), "u1").draft.mine.picks.find((p) => p.name === "WR One");
+  assert.equal(wr.amount, 60);
+  assert.equal(wr.slotRank, 1);
+  assert.equal(wr.vsSlot, -74.5); // -14.5 vs the best value, 60
 });
