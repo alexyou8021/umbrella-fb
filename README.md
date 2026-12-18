@@ -6,6 +6,7 @@ Enter a Sleeper username and pick a league to see:
 
 - **Lineup regrets:** your best possible lineup each week, the points you left on the bench, and the losses your best lineup would have won.
 - **Moves:** every waiver pickup, free-agent pickup and trade, scored by the value the players you added gave you minus the value the players you gave up produced afterwards. FAAB and draft picks are shown too.
+- **Draft:** every pick graded with hindsight: the player's season value, how it compares with what that slot should have produced, and who you should have taken instead. Works for snake and auction drafts.
 - **League:** standings with grades for every team, plus awards (worst drop, most lopsided trade, worst bench week...).
 - **The Captain:** an AI-written season report and a chat where you can ask Captain Hindsight about your decisions.
 
@@ -22,6 +23,14 @@ Raw points don't compare across positions: a tight end who scores 9 is worth mor
 
 Raw points are still shown next to every player, and on hover over a move's value.
 
+### How the draft is graded
+
+- **Value** is the same points over replacement, for the player's whole season, whoever had them.
+- **vs. slot** compares each pick with a hindsight redraft: if the league redrafted knowing how the season went, pick #1 would get the season's most valuable drafted player, pick #2 the second most valuable, and so on. A pick's vs. slot is its value minus that. Early picks are held to a higher bar, and the numbers add up to zero across the league. Auction drafts use price rank instead of pick number.
+- **Should have taken** is the most valuable player still on the board at that pick.
+- **The team draft grade** compares a team's total vs. slot with the rest of the league, in standard deviations: A ≥ +1, B ≥ +0.35, C ≥ −0.35, D ≥ −1, F below.
+- Also shown: picks above replacement, draft picks still on your roster, and league awards (biggest steal, biggest bust, best first-rounder, best and worst draft).
+
 ## How it works
 
 | Part | File |
@@ -29,6 +38,7 @@ Raw points are still shown next to every player, and on hover over a move's valu
 | Sleeper API client (public, no key) with caching | `lib/sleeper.js` |
 | Fantasy scoring and best-possible lineup | `lib/scoring.js` |
 | Hindsight engine: moves, trades, lineups, grades, awards | `lib/hindsight.js` |
+| Draft review | `lib/draft.js` |
 | Captain Hindsight AI layer (report and chat, Gemini) | `lib/captain.js` |
 | Express server and API routes | `server.js` |
 | Front end | `public/` |

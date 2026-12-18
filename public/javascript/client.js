@@ -104,6 +104,7 @@ function render() {
   $("report_btn").hidden = false;
   renderWeeks(d.weeks);
   renderMoves(d.moves);
+  renderDraft(d);
   renderLeague(d);
 }
 
@@ -122,7 +123,7 @@ function renderSummary(d) {
       ),
     ),
     h("div", { class: "grades" },
-      ["lineups", "pickups", "trades"].map((k) =>
+      ["lineups", "pickups", "trades", "draft"].map((k) =>
         h("div", { class: "grade-box" }, h("div", { class: gradeClass(t.grades[k]) }, t.grades[k] || "–"), h("div", { class: "stat-label" }, k)),
       ),
     ),
@@ -216,6 +217,73 @@ function renderMoves(moves) {
   );
 }
 
+function renderDraft(d) {
+  const dr = d.draft;
+  if (!dr || dr.status !== "complete" || !dr.mine) {
+    $("tab_draft").replaceChildren(h("p", { class: "muted" }, (dr && dr.message) || "No draft to review for your team."));
+    return;
+  }
+  const me = dr.mine;
+  const auction = dr.type === "auction";
+  const valueCell = (n) => h("td", { class: n > 0 ? "good" : n < 0 ? "bad" : "" }, signed(n));
+  const award = (title, text) => text && h("div", { class: "award" }, h("div", { class: "award-title" }, title), h("div", null, text));
+  const pickText = (r) => `${r.player} (${r.position}, round ${r.round}, pick ${r.pick}): ${signed(r.value)} value, ${signed(r.vsSlot)} vs. the slot`;
+  const a = dr.awards;
+
+  $("tab_draft").replaceChildren(
+    h("p", { class: "muted small" },
+      "Each pick's value is the player's points over replacement this season. \"vs. slot\" compares it with a hindsight redraft, where pick #1 gets the season's most valuable drafted player, pick #2 the second, and so on",
+      auction ? " (ranked by price, since this was an auction)." : ".",
+    ),
+    h("div", { class: "stats" },
+      stat("Value vs. your draft slots", signed(me.vsSlot), me.vsSlot >= 0 ? "good" : "bad"),
+      stat("Total value drafted", signed(me.totalValue)),
+      stat("Picks above replacement", `${me.hits} of ${me.picks.length}`),
+      stat("Draft picks still on your roster", `${me.stillOnRoster} of ${me.picks.length}`),
+    ),
+    h("table", { class: "table table-ch" },
+      h("thead", null, h("tr", null, [auction ? "Price" : "Pick", "Player", "Games", "Points", "Value", "vs. slot", "Should have taken"].map((c) => h("th", null, c)))),
+      h("tbody", null,
+        me.picks.map((p) =>
+          h("tr", null,
+            h("td", null, auction ? `$${p.amount}` : `Rd ${p.round} · #${p.pick}`),
+            h("td", null, p.name, h("div", { class: "muted small" }, [p.position, p.team, p.keeper ? "keeper" : null, p.stillOnRoster ? null : "no longer yours"].filter(Boolean).join(" · "))),
+            h("td", null, p.games),
+            h("td", null, fmt(p.points)),
+            valueCell(p.value),
+            valueCell(p.vsSlot),
+            h("td", null, p.shouldHaveTaken
+              ? `${p.shouldHaveTaken.name} (${p.shouldHaveTaken.position}, ${signed(p.shouldHaveTaken.value)}, went #${p.shouldHaveTaken.pick})`
+              : h("span", { class: "muted" }, "Nobody better was left")),
+          ),
+        ),
+      ),
+    ),
+    h("div", { class: "awards" },
+      award("Biggest steal", a.biggestSteal && `${a.biggestSteal.team}: ${pickText(a.biggestSteal)}`),
+      award("Biggest bust", a.biggestBust && `${a.biggestBust.team}: ${pickText(a.biggestBust)}`),
+      award("Best first-rounder", a.bestFirstRounder && `${a.bestFirstRounder.team}: ${pickText(a.bestFirstRounder)}`),
+      award("Best draft", a.bestDraft && `${a.bestDraft.team}: ${signed(a.bestDraft.vsSlot)} vs. their slots`),
+      award("Worst draft", a.worstDraft && `${a.worstDraft.team}: ${signed(a.worstDraft.vsSlot)} vs. their slots`),
+    ),
+    h("table", { class: "table table-ch" },
+      h("thead", null, h("tr", null, ["Team", "vs. slots", "Total value", "Hits", "Best pick", "Grade"].map((c) => h("th", null, c)))),
+      h("tbody", null,
+        dr.league.map((t) =>
+          h("tr", { class: t.rosterId === d.team.rosterId ? "me" : "" },
+            h("td", null, t.teamName),
+            valueCell(t.vsSlot),
+            h("td", null, signed(t.totalValue)),
+            h("td", null, t.hits),
+            h("td", null, t.bestPick ? `${t.bestPick.name} (round ${t.bestPick.round}, ${signed(t.bestPick.vsSlot)})` : "–"),
+            h("td", null, h("span", { class: gradeClass(t.grade) }, t.grade || "–")),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 function renderLeague(d) {
   const a = d.awards;
   const award = (title, text) => text && h("div", { class: "award" }, h("div", { class: "award-title" }, title), h("div", null, text));
@@ -230,7 +298,7 @@ function renderLeague(d) {
       award("Best lineup setter", a.bestLineupSetter && `${a.bestLineupSetter.team}: ${fmt(a.bestLineupSetter.efficiency)}% efficiency`),
     ),
     h("table", { class: "table table-ch" },
-      h("thead", null, h("tr", null, ["Team", "Record", "Points", "Left on bench", "Lineups", "Pickups", "Trades"].map((c) => h("th", null, c)))),
+      h("thead", null, h("tr", null, ["Team", "Record", "Points", "Left on bench", "Lineups", "Pickups", "Trades", "Draft"].map((c) => h("th", null, c)))),
       h("tbody", null,
         d.standings.map((t) =>
           h("tr", { class: t.rosterId === d.team.rosterId ? "me" : "" },
@@ -238,7 +306,7 @@ function renderLeague(d) {
             h("td", null, t.record),
             h("td", null, fmt(t.pointsFor)),
             h("td", null, fmt(t.leftOnBench)),
-            ["lineups", "pickups", "trades"].map((k) => h("td", null, h("span", { class: gradeClass(t.grades[k]) }, t.grades[k] || "–"))),
+            ["lineups", "pickups", "trades", "draft"].map((k) => h("td", null, h("span", { class: gradeClass(t.grades[k]) }, t.grades[k] || "–"))),
           ),
         ),
       ),
@@ -323,7 +391,7 @@ $("tabs").addEventListener("click", (e) => {
   if (!tab) return;
   e.preventDefault();
   for (const li of $("tabs").children) li.classList.toggle("active", li.firstElementChild.dataset.tab === tab);
-  for (const name of ["weeks", "moves", "league"]) $("tab_" + name).hidden = name !== tab;
+  for (const name of ["weeks", "moves", "draft", "league"]) $("tab_" + name).hidden = name !== tab;
 });
 
 // Shareable links: ?user=alex&league=123
