@@ -254,7 +254,7 @@ function renderDraft(d) {
             valueCell(p.vsSlot),
             h("td", null, p.shouldHaveTaken
               ? `${p.shouldHaveTaken.name} (${p.shouldHaveTaken.position}, ${signed(p.shouldHaveTaken.value)}, went #${p.shouldHaveTaken.pick})`
-              : h("span", { class: "muted" }, "Nobody better was left")),
+              : h("span", { class: "muted" }, "Nobody better went in the next round")),
           ),
         ),
       ),

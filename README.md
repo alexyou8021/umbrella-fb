@@ -27,7 +27,7 @@ Raw points are still shown next to every player, and on hover over a move's valu
 
 - **Value** is the same points over replacement, for the player's whole season, whoever had them.
 - **vs. slot** compares each pick with a hindsight redraft: if the league redrafted knowing how the season went, pick #1 would get the season's most valuable drafted player, pick #2 the second most valuable, and so on. A pick's vs. slot is its value minus that. Early picks are held to a higher bar, and the numbers add up to zero across the league. Auction drafts use price rank instead of pick number.
-- **Should have taken** is the most valuable player still on the board at that pick.
+- **Should have taken** is the most valuable player picked in the next round's worth of picks after yours (the next 12 picks in a 12-team league), so the suggestion is someone who realistically went near your spot.
 - **The team draft grade** compares a team's total vs. slot with the rest of the league, in standard deviations: A ≥ +1, B ≥ +0.35, C ≥ −0.35, D ≥ −1, F below.
 - Also shown: picks above replacement, draft picks still on your roster, and league awards (biggest steal, biggest bust, best first-rounder, best and worst draft).
 

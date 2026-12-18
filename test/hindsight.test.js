@@ -219,3 +219,18 @@ test("auction drafts are judged by price rank", () => {
   assert.equal(wr.slotRank, 1);
   assert.equal(wr.vsSlot, -74.5); // -14.5 vs the best value, 60
 });
+
+test("should-have-taken only looks at the next round of picks", () => {
+  // Alex takes WR One first. QB One (60) goes at pick 5, more than a round (2 picks) later.
+  const order = ["w1", "x1", "x2", "r1", "q1", "x3"];
+  const reordered = {
+    ...fixture,
+    draft: { ...fixture.draft, settings: { rounds: 3, teams: 2 } },
+    draftPicks: fixture.draftPicks.map((p, i) => ({ ...p, player_id: order[i] })),
+  };
+  const first = forUser(computeHindsight(reordered), "u1").draft.mine.picks.find((p) => p.pick === 1);
+  assert.equal(first.name, "WR One");
+  // Picks 2 and 3 are in range: Team2 QB (45) beats Team2 RB (31).
+  assert.equal(first.shouldHaveTaken.name, "Team2 QB");
+  assert.equal(first.shouldHaveTaken.pick, 2);
+});
