@@ -55,17 +55,23 @@ test("computeHindsight grades lineups, pickups and trades", () => {
   const [pending, trade, waiver] = me.moves;
   assert.equal(pending.pending, true);
 
-  // This tiny league has no waiver wire, so replacement is 0 and value = raw points.
-  assert.deepEqual(result.league.replacementLevels, { QB: 0, RB: 0, WR: 0, TE: 0 });
+  // The only free agent who played is WR Two (18, then 7), so the WR bar is 12.5.
+  // No other position had anyone on waivers, so their bar is 0.
+  assert.deepEqual(result.league.replacementLevels, { QB: 0, RB: 0, WR: 12.5, TE: 0 });
 
   // Waiver: Free Agent Star scored 14 + 16 for us; dropped WR Two scored 18 + 7 as a free agent (from raw stats).
+  // Nobody picked WR Two up, so dropping him cost nothing.
   assert.equal(waiver.pointsGained, 30);
-  assert.equal(waiver.pointsGivenUp, 25);
+  assert.equal(waiver.drops[0].pointsAfter, 25);
+  assert.equal(waiver.drops[0].weeksElsewhere, 0);
+  assert.equal(waiver.pointsGivenUp, 0);
+  assert.equal(waiver.adds[0].valueForYou, 5); // (14 - 12.5) + (16 - 12.5)
   assert.equal(waiver.net, 5);
   assert.equal(waiver.faabSpent, 12);
 
-  // Trade: got Team2 WR (11) for RB Two (20), a 2027 3rd, and paid $5 FAAB.
-  assert.equal(trade.net, -9);
+  // Trade: got Team2 WR (11, below the 12.5 WR bar) for RB Two (20 for mike), a 2027 3rd, and paid $5 FAAB.
+  assert.equal(trade.rawNet, -9);
+  assert.equal(trade.net, -21.5);
   assert.deepEqual(trade.partners, ["Team mike"]);
   assert.deepEqual(trade.picks, [{ season: "2027", round: 3, direction: "received" }]);
   assert.equal(trade.faabTraded, -5);
@@ -81,60 +87,90 @@ test("both sides of a trade are scored, and co-owners can look up their team", (
   const result = computeHindsight(fixture);
   const other = forUser(result, "u9"); // co-owner of roster 2
   assert.equal(other.team.rosterId, 2);
-  assert.equal(other.moves[0].net, 9);
+  assert.equal(other.moves[0].net, 21.5);
   assert.equal(other.moves[0].faabTraded, 5);
   assert.equal(result.awards.mostLopsidedTrade.team, "Team mike");
-  assert.deepEqual(result.awards.worstDrop, { team: "Captain's Crew", week: 2, player: "WR Two", pointsAfter: 25, valueAfter: 25 });
+  assert.deepEqual(result.awards.worstDrop, { team: "Captain's Crew", week: 3, player: "RB Two", pointsAfter: 20, valueAfter: 20 });
   assert.throws(() => forUser(result, "nobody"), /isn't on a team/);
 });
 
-// A 2-team pool: QB, RB, WR, TE, FLEX starters. Week scores by position.
+// One week of scores. "avg" is each player's average so far.
 const POOL = {
-  QB: [20, 18, 15, 10],
-  RB: [15, 12, 9, 6, 4],
-  WR: [14, 11, 9, 8, 7, 5],
-  TE: [9, 8, 6, 4, 2],
+  QB: [[20, 20], [12, 15], [9, 8], [5, 10]],
+  RB: [[15, 14], [8, 9], [4, 6], [6, 3], [2, 1]],
+  WR: [[14, 13], [9, 7], [8, 8], [7, 6], [3, 2]],
+  TE: [[9, 9], [8, 6], [6, 5], [4, 4], [3, 1]],
 };
-const poolPlayers = Object.entries(POOL).flatMap(([pos, pts]) =>
-  pts.map((points, i) => ({ id: `${pos.toLowerCase()}${i}`, positions: [pos], points })),
+const poolPlayers = Object.entries(POOL).flatMap(([pos, list]) =>
+  list.map(([points, avg], i) => ({ id: `${pos.toLowerCase()}${i}`, positions: [pos], points, avg })),
 );
+// The first player at each position is on a roster; everyone else is a free agent.
+const rostered = new Set(["qb0", "rb0", "wr0", "te0"]);
 
-test("replacementLevels fills every team's lineup, flex included, then averages the next tier", () => {
+test("replacementLevels averages the top free agents (by average so far) at each position", () => {
   const levels = replacementLevels({
     weeks: [1],
     teams: 2,
     rosterPositions: ["QB", "RB", "WR", "TE", "FLEX", "BN"],
     poolForWeek: () => poolPlayers,
+    rosteredForWeek: () => rostered,
   });
-  // Starters: QB 20,18 | RB 15,12 | WR 14,11 | TE 9,8 | FLEX RB 9, WR 9.
-  // Next two at each position: QB 15,10 | RB 6,4 | WR 8,7 | TE 6,4.
-  assert.deepEqual(levels, { QB: 12.5, RB: 5, WR: 7.5, TE: 5 });
+  // Top 3 free agents by average: QB 12, 5, 9 | RB 8, 4, 6 | WR 8, 9, 7 | TE 8, 6, 4.
+  assert.deepEqual(levels, { QB: 8.67, RB: 6, WR: 8, TE: 6 });
 });
 
-test("moves are judged on points above replacement, not raw points across positions", () => {
+test("replacementLevels estimates the rostered pool from league settings when rosters are missing", () => {
+  const levels = replacementLevels({
+    weeks: [1],
+    teams: 2,
+    rosterPositions: ["QB", "RB", "BN"], // 2 teams x 3 spots = top 6 by average are "rostered"
+    poolForWeek: () => poolPlayers.filter((p) => ["QB", "RB"].includes(p.positions[0])),
+    rosteredForWeek: () => new Set(),
+  });
+  // Rostered by average: QB 20, RB 14, QB 15, QB 10, RB 9, QB 8. Left: RB 6, 3, 1.
+  assert.deepEqual(levels, { QB: 0, RB: 4 });
+});
+
+test("moves are judged on points over replacement: a 9-point WR doesn't beat an 8-point TE", () => {
+  const ids = (pos, n) => Array.from({ length: n }, (_, i) => `${pos}${i}`);
+  const all = [...ids("wr", 5), ...ids("te", 5)];
   const players = Object.fromEntries(
-    poolPlayers.map((p) => [p.id, { name: p.id, position: p.positions[0], positions: p.positions, team: "AAA" }]),
+    all.map((id) => [id, { name: id, position: id.slice(0, 2).toUpperCase(), positions: [id.slice(0, 2).toUpperCase()], team: "AAA" }]),
   );
-  const statsByWeek = { 1: Object.fromEntries(poolPlayers.map((p) => [p.id, { rec: p.points }])) };
+  // Week 1 and 2 scores. Free agents set the bar: WR 8, TE 4.
+  const score = { wr0: 9, te0: 8, wr1: 8, wr2: 8, wr3: 8, wr4: 1, te1: 4, te2: 4, te3: 4, te4: 1 };
+  const stats = Object.fromEntries(all.map((id) => [id, { rec: score[id], gp: 1 }]));
+  const roster = (mine, theirs) => [
+    { roster_id: 1, matchup_id: 1, players: mine, starters: mine, players_points: {}, points: 0 },
+    { roster_id: 2, matchup_id: 1, players: theirs, starters: theirs, players_points: {}, points: 0 },
+  ];
   const result = computeHindsight({
-    league: {
-      league_id: "L2",
-      season: "2026",
-      roster_positions: ["QB", "RB", "WR", "TE", "FLEX", "BN"],
-      scoring_settings: { rec: 1 },
-    },
+    league: { league_id: "L2", season: "2026", roster_positions: ["WR", "TE", "BN"], scoring_settings: { rec: 1 } },
     users: [{ user_id: "u1", display_name: "alex" }, { user_id: "u2", display_name: "mike" }],
     rosters: [{ roster_id: 1, owner_id: "u1" }, { roster_id: 2, owner_id: "u2" }],
     players,
-    lastWeek: 1,
-    matchupsByWeek: { 1: [{ roster_id: 1, matchup_id: null, players: ["wr2"], starters: ["wr2"], players_points: { wr2: 9 }, points: 9 }] },
-    statsByWeek,
-    // Swap a TE who scores 8 for a WR who scores 9.
-    transactions: [{ transaction_id: "t", type: "free_agent", status: "complete", leg: 1, roster_ids: [1], adds: { wr2: 1 }, drops: { te1: 1 } }],
+    lastWeek: 2,
+    // Week 1: I have the TE. Week 2: I've swapped him for the WR, and mike picked the TE up.
+    matchupsByWeek: { 1: roster(["te0"], ["wr0"]), 2: roster(["wr0"], ["te0"]) },
+    statsByWeek: { 1: stats, 2: stats },
+    transactions: [
+      { transaction_id: "t", type: "trade", status: "complete", leg: 2, roster_ids: [1, 2], adds: { wr0: 1, te0: 2 }, drops: { te0: 1, wr0: 2 } },
+    ],
   });
+  assert.deepEqual(result.league.replacementLevels, { WR: 8, TE: 4 });
   const [move] = result.moves[1];
   assert.equal(move.rawNet, 1); // looks like a win on raw points...
-  assert.equal(move.adds[0].valueForYou, 1.5); // 9 - 7.5 WR replacement
-  assert.equal(move.drops[0].valueAfter, 3); // 8 - 5 TE replacement
-  assert.equal(move.net, -1.5); // ...but the TE was scarcer
+  assert.equal(move.adds[0].valueForYou, 1); // 9 - 8
+  assert.equal(move.drops[0].valueAfter, 4); // 8 - 4
+  assert.equal(move.net, -3); // ...but the TE was scarcer
+});
+
+test("pickup grades go by value per move, so busy managers aren't punished for volume", () => {
+  const { gradeNet } = require("../lib/hindsight");
+  assert.equal(gradeNet(0, 0), null);
+  assert.equal(gradeNet(-30, 27), "C"); // -1 a move over 30 moves is average, not an F
+  assert.equal(gradeNet(80, 20), "A");
+  assert.equal(gradeNet(-60, 7), "D");
+  assert.equal(gradeNet(-100, 7), "F");
+  assert.equal(gradeNet(12, 1), "A"); // 12 / (1 + 3)
 });

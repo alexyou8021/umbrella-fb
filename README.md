@@ -13,14 +13,14 @@ Every number is computed in code from Sleeper data, using your league's own scor
 
 ### How moves are valued
 
-Raw points don't compare across positions: a tight end who scores 9 is worth more than a wide receiver who scores 9, because a waiver-wire TE scores less than a waiver-wire WR. So moves are judged on **points over replacement**:
+Raw points don't compare across positions: a tight end who scores 9 is worth more than a wide receiver who scores 9, because a waiver-wire TE scores less than a waiver-wire WR. So moves are judged on **points over replacement**, with replacement set by your own league:
 
-1. Each week, every team's starting lineup is filled league-wide with the highest scorers (flex and superflex slots included).
-2. A position's weekly replacement level is the average of the next best players at that position, one per team.
-3. Those weekly levels are averaged over the season, so one boom week doesn't move the bar.
-4. A player's value is the sum, over weeks, of their points minus their position's replacement level. A week below replacement counts as 0, since you'd have started the waiver option.
+1. **Replacement level comes from your league's waiver wire.** Each week, take the players at each position who played but weren't on any roster in your league. Rank them by their average up to that week (the players you'd actually have looked at) and average what the top 3 scored. Then average those weekly levels over the season. Because it uses your league's real rosters, it follows your settings: more teams, deeper benches or a superflex slot leave a thinner waiver wire and a lower bar. If roster data is missing for a week, the rostered pool is estimated from the settings instead (teams × roster spots).
+2. **Value = points minus replacement level**, for each week the player played. Bad weeks count as negative. Byes and inactive weeks count as 0.
+3. **A player you added** counts for the weeks they were on your roster. **A player you dropped** counts only for the weeks another team in your league had them. If nobody picked them up, letting them go cost nothing.
+4. **Grades go by net value per move**, with three break-even moves mixed in, so one lucky move doesn't make an A and making lots of moves isn't punished. The cutoffs come from simulated 12-team seasons on real 2026 stats. In those seasons the typical manager loses about 2 points of value per move (hot pickups cool off, slow starters you drop recover), so a C sits a bit below zero: A ≥ +2, B ≥ −0.5, C ≥ −3, D ≥ −6.
 
-The level adapts to each league's roster settings: in a superflex league, replacement QBs are backups, so starting QBs are worth far more. Raw points are still shown next to every player, and on hover over a move's value.
+Raw points are still shown next to every player, and on hover over a move's value.
 
 ## How it works
 

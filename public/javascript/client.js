@@ -200,7 +200,13 @@ function renderMoves(moves) {
             m.picks.filter((p) => p.direction === "received").map((p) => h("div", { class: "pick" }, `${p.season} round ${p.round} pick`)),
           ),
           h("div", { class: "move-col" }, h("div", { class: "col-title" }, "Gave up"),
-            m.drops.length ? m.drops.map((p) => playerChip(p, p.pointsAfter, p.valueAfter, "scored after")) : h("span", { class: "muted" }, "—"),
+            m.drops.length
+              ? m.drops.map((p) =>
+                  p.weeksElsewhere
+                    ? playerChip(p, p.pointsElsewhere, p.valueAfter, "scored for another team")
+                    : playerChip(p, p.pointsAfter, 0, "nobody picked them up · scored"),
+                )
+              : h("span", { class: "muted" }, "—"),
             m.faabTraded < 0 ? h("div", { class: "faab" }, `$${-m.faabTraded} FAAB`) : null,
             m.picks.filter((p) => p.direction === "sent").map((p) => h("div", { class: "pick" }, `${p.season} round ${p.round} pick`)),
           ),
@@ -217,7 +223,7 @@ function renderLeague(d) {
     h("div", { class: "awards" },
       award("Best pickup", a.bestPickup && `${a.bestPickup.team}: ${a.bestPickup.adds.join(", ")} (week ${a.bestPickup.week}, ${signed(a.bestPickup.net)})`),
       award("Worst pickup", a.worstPickup && `${a.worstPickup.team}: ${a.worstPickup.adds.join(", ") || "dropped " + a.worstPickup.drops.join(", ")} (week ${a.worstPickup.week}, ${signed(a.worstPickup.net)})`),
-      award("Worst drop", a.worstDrop && `${a.worstDrop.team} dropped ${a.worstDrop.player} in week ${a.worstDrop.week}. They scored ${fmt(a.worstDrop.pointsAfter)} after (${signed(a.worstDrop.valueAfter)} over replacement).`),
+      award("Worst drop", a.worstDrop && `${a.worstDrop.team} dropped ${a.worstDrop.player} in week ${a.worstDrop.week}. They gave another team ${signed(a.worstDrop.valueAfter)} over replacement.`),
       award("Most lopsided trade", a.mostLopsidedTrade && `${a.mostLopsidedTrade.team} won by ${fmt(a.mostLopsidedTrade.net)} (week ${a.mostLopsidedTrade.week})`),
       award("Worst bench week", a.worstBenchWeek && `${a.worstBenchWeek.team}: ${fmt(a.worstBenchWeek.leftOnBench)} left on the bench in week ${a.worstBenchWeek.week}${a.worstBenchWeek.lost ? " (and lost)" : ""}`),
       award("Most losses that should've been wins", a.mostHindsightLosses && `${a.mostHindsightLosses.team}: ${a.mostHindsightLosses.count}`),
